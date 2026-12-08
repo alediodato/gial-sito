@@ -197,7 +197,10 @@
                 var _gc = (document.cookie.match(/(?:^|; )gial_cookie_consent=([^;]*)/) || [])[1];
                 gtag('consent', 'default', {'analytics_storage': _gc === 'granted' ? 'granted' : 'denied', 'ad_storage': 'denied', 'ad_user_data': 'denied', 'ad_personalization': 'denied'});
                 gtag('js', new Date()); gtag('config', 'G-4QWQKJ6TL6');
-                var _gs = document.createElement('script'); _gs.async = true; _gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-4QWQKJ6TL6'; document.head.appendChild(_gs);
+                // gtag.js parte al primo gesto del visitatore o 3 s dopo il caricamento: non rallenta la comparsa della pagina; gli eventi intanto restano in coda nel dataLayer
+                var _gl = function(){ if (window._gsAdded) return; window._gsAdded = true; var _gs = document.createElement('script'); _gs.async = true; _gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-4QWQKJ6TL6'; document.head.appendChild(_gs); };
+                ['pointerdown','keydown','touchstart','scroll'].forEach(function(e){ window.addEventListener(e, _gl, {once: true, passive: true}); });
+                window.addEventListener('load', function(){ setTimeout(_gl, 3000); });
                 if (_gc === 'granted') window.gtagLoaded = true;
             
             function setCookie(name,value,days){
