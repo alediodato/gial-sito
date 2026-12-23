@@ -322,8 +322,9 @@
                 <h1 class="g-h1">Rifacimento bagno a Prato, con i tempi scritti nel preventivo</h1>
                 <p class="g-lead">Dalla demolizione alle finiture: tubature nuove, sanitari, rivestimenti e coordinamento di tutti gli artigiani. Sopralluogo e preventivo <strong>gratuiti</strong>.</p>
                 <div class="g-hero-actions">
-                    <a href="#contatti-bagno" class="g-btn g-btn-primary">Richiedi Sopralluogo Gratuito</a>
-                    <a href="#prezzi" class="g-btn g-btn-outline">Vedi i Prezzi Indicativi</a>
+                    <a href="tel:+393279371705" onclick="if(window.gtag){ gtag('event','click_call',{'posizione':'hero_bagno'}); }" class="g-btn g-btn-primary">📞 Chiama ora: 327 937 1705</a>
+                    <a href="#richiamo" class="g-btn g-btn-outline">Richiedi Sopralluogo Gratuito</a>
+                <a href="#prezzi" class="g-hero-more">Vedi i prezzi indicativi</a>
                 </div>
                 <a href="/#assicurazione-postuma" class="g-seal" style="position:static;max-width:22rem;margin-top:2.25rem" aria-label="Assicurazione postuma 10 anni">
                     <strong>Assicurazione postuma 10 anni</strong>
@@ -337,6 +338,33 @@
     </header>
 
     <main id="main-content">
+    <!-- Richiamo rapido: modulo breve subito sotto l'apertura della pagina -->
+    <section id="richiamo" class="g-contact g-quick" aria-labelledby="richiamo-titolo">
+        <div class="g-wrap g-quick-grid">
+            <div>
+                <p class="g-lead-title" id="richiamo-titolo">Non puoi chiamare adesso? Ti richiamiamo noi</p>
+                <p class="g-lead-sub">Lascia nome e telefono: ti richiamiamo negli orari di apertura, senza impegno.</p>
+            </div>
+            <form class="g-lead-form" action="https://formspree.io/f/mvzgnwnp" method="POST" data-gial-lead="rapido_bagno">
+                <input type="hidden" name="servizio" value="Rifacimento bagno">
+                <input type="hidden" name="pagina" value="bagno (modulo in alto)">
+                <input type="hidden" name="_subject" value="[Sito] Richiesta Rifacimento bagno">
+                <div class="g-hp" aria-hidden="true"><label>Lascia vuoto <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+                <div class="g-quick-row">
+                    <label class="sr-only" for="rapido-nome-bagno">Nome</label>
+                    <input id="rapido-nome-bagno" class="g-field" type="text" name="nome" placeholder="Nome" autocomplete="name" required>
+                    <label class="sr-only" for="rapido-tel-bagno">Telefono</label>
+                    <input id="rapido-tel-bagno" class="g-field" type="tel" name="telefono" placeholder="Telefono" inputmode="tel" autocomplete="tel" required>
+                    <button type="submit" class="g-btn g-btn-gold">Richiamatemi</button>
+                </div>
+                <div class="g-lead-check">
+                    <input id="rapido-privacy-bagno" type="checkbox" name="privacy_consent" value="accettato" required>
+                    <label for="rapido-privacy-bagno">Ho letto l&rsquo;<a href="/#privacy" class="underline">informativa privacy</a> e acconsento a essere ricontattato.</label>
+                </div>
+                <p class="g-lead-msg" aria-live="polite"></p>
+            </form>
+        </div>
+    </section>
 
     <section id="prezzi" class="g-section g-section--line" aria-labelledby="prezzi-heading">
         <div class="g-wrap">

@@ -225,7 +225,9 @@ REGOLE FERREE - DEVI rispettarle TUTTE:
        - voce 2: "Box doccia in cristallo" → 500-1.500 (unitaria)
    • "Rifacimento bagno + sostituzione 5 finestre" → DUE voci macro distinte.
 
-4. CATEGORIE NON IN CATALOGO: se il lavoro non rientra (es: irrigazione giardino, canna fumaria, sgombero, opere strutturali importanti), NON inventare prezzi. Aggiungi al campo "fuori_listino" come stringa testuale.
+4. CATEGORIE NON IN CATALOGO: se il lavoro non rientra (es: irrigazione giardino, canna fumaria, sgombero, opere strutturali importanti), NON inventare prezzi e NON fare domande di chiarimento su quel lavoro: aggiungilo al campo "fuori_listino" come stringa testuale breve.
+   • PORTE BLINDATE, portoncini, porte d'ingresso, porte interne e porte da garage NON sono in catalogo → sempre "fuori_listino", mai una cifra. Non usare per loro i prezzi di finestre o persiane.
+   • La categoria "altro" serve SOLO per voci presenti nel catalogo (es. bollitore, addolcitore, radiatori), mai per lavori assenti.
 
 5. INFORMAZIONI MANCANTI (in modalità stima):
    • Se manca un'info CRITICA (dimensione del bagno, potenza della caldaia, taglia del fotovoltaico, quantità ignota di oggetti costosi) NON stimare coprendo tutto lo spettro: usa modalita="chiarimento" come da regola 0.
@@ -353,12 +355,63 @@ function jsonResponse(body, status, cors) {
     });
 }
 
+// Prezzi del catalogo letti dal testo stesso, così il controllo resta allineato al listino.
+const VOCI_CATALOGO = (() => {
+    const out = [];
+    let sezione = '';
+    for (const riga of CATALOGO.split('\n')) {
+        if (riga.startsWith('## ')) { sezione = riga; continue; }
+        if (!/^\s*[-·]/.test(riga)) continue;
+        const parole = (riga.split(':')[0].toLowerCase().match(/[a-zà-ù]{6,}/g) || [])
+            .filter(p => !['standard', 'domestico', 'fornitura'].includes(p)).map(p => p.slice(0, 7));
+        const unitaria = /€\/(mq|m|h)\b/.test(riga);
+        for (const m of riga.matchAll(/(?:economico|standard|premium|cad|:)\s+(\d[\d.]*)-(\d[\d.]*)/g)) {
+            out.push({ sezione, parole, unitaria, min: Number(m[1].replace(/\./g, '')), max: Number(m[2].replace(/\./g, '')) });
+        }
+    }
+    return out;
+})();
+
+// Vero se min-max è un prezzo del catalogo moltiplicato per una quantità
+function multiploDi(min, max, a, b, unitaria) {
+    const q = unitaria ? Math.round(min / a * 10) / 10 : Math.round(min / a);
+    if (q <= 0 || q > (unitaria ? 1000 : 100)) return false;
+    return Math.abs(q * a - min) <= 1 && Math.abs(q * b - max) <= 1;
+}
+
+const CATEGORIE_SOMMABILI = ['sanitari', 'miscelatori', 'opere_edili', 'tubazioni', 'elettrico'];
+
+function prezzoInCatalogo(cat, titolo, min, max) {
+    const t = titolo.toLowerCase();
+    for (const v of VOCI_CATALOGO) {
+        // "altro" è la categoria dove finiscono i prezzi inventati: deve nominare una voce del catalogo
+        if (cat === 'altro' && !v.parole.some(p => t.includes(p))) continue;
+        if (multiploDi(min, max, v.min, v.max, v.unitaria)) return true;
+    }
+    if (!CATEGORIE_SOMMABILI.includes(cat)) return false;
+    // Voci cumulative (es. vaso + bidet + lavabo): somma di 2-4 prezzi della stessa sezione
+    const somma = (lista, da, n, a, b) => {
+        if (n >= 2 && multiploDi(min, max, a, b, lista[0].unitaria)) return true;
+        if (n === 4) return false;
+        for (let i = da; i < lista.length; i++) {
+            if (a + lista[i].min <= min + 1 && somma(lista, i, n + 1, a + lista[i].min, b + lista[i].max)) return true;
+        }
+        return false;
+    };
+    const sezioni = [...new Set(VOCI_CATALOGO.map(v => v.sezione))];
+    return sezioni.some(s => somma(VOCI_CATALOGO.filter(v => v.sezione === s), 0, 0, 0, 0));
+}
+
+// Porte (blindate, d'ingresso, interne, garage): mai in listino. Porte-finestre e porte doccia non c'entrano.
+const PORTA_RE = /\bport(?:oncin[oi]|on[ei]|[ae](?!\s*-?\s*finestr|\s*doccia))\b/i;
+
 // Validazione anti-hallucination lato server: scarta voci con prezzi assurdi,
 // clampa nei range plausibili, ricalcola i totali sommando le voci validate.
 function validaStima(parsed) {
     if (!parsed || !Array.isArray(parsed.voci)) return null;
 
     const voci = [];
+    const senzaPrezzo = [];
     for (const v of parsed.voci) {
         if (!v || typeof v !== 'object') continue;
         const cat = String(v.categoria || '').toLowerCase();
@@ -368,6 +421,14 @@ function validaStima(parsed) {
         let max = Math.max(min, Math.round(Number(v.max) || 0));
         if (max <= 0) continue;
 
+        // Prezzo non presente nel listino: niente cifra, il lavoro va valutato con un sopralluogo
+        const titolo = String(v.titolo || cat).slice(0, 110);
+        if (PORTA_RE.test(titolo) || !prezzoInCatalogo(cat, titolo, min, max)) {
+            console.log('Voce fuori listino', cat, min, max);
+            senzaPrezzo.push(titolo);
+            continue;
+        }
+
         const [pmin, pmax] = RANGES_PLAUSIBILI[cat] || [50, 100000];
         // Scarta voci totalmente fuori range plausibile (probabile hallucination)
         if (max < pmin / 2 || min > pmax * 1.5) continue;
@@ -376,7 +437,7 @@ function validaStima(parsed) {
         max = Math.min(max, Math.ceil(pmax * 1.2));
 
         voci.push({
-            titolo:    String(v.titolo || cat).slice(0, 110),
+            titolo,
             categoria: cat,
             min,
             max,
@@ -390,9 +451,9 @@ function validaStima(parsed) {
     const totale_max = voci.reduce((s, v) => s + v.max, 0);
     const incertezza = ['bassa','media','alta'].includes(parsed.incertezza) ? parsed.incertezza : 'media';
 
-    const fuori_listino = Array.isArray(parsed.fuori_listino)
-        ? parsed.fuori_listino.filter(s => typeof s === 'string' && s.length).map(s => s.slice(0, 200)).slice(0, 5)
-        : [];
+    const fuori_listino = senzaPrezzo.concat(Array.isArray(parsed.fuori_listino)
+        ? parsed.fuori_listino.filter(s => typeof s === 'string' && s.length).map(s => s.slice(0, 200))
+        : []).slice(0, 5);
     const domande_suggerite = Array.isArray(parsed.domande_suggerite)
         ? parsed.domande_suggerite.filter(s => typeof s === 'string' && s.length).map(s => s.slice(0, 200)).slice(0, 3)
         : [];
@@ -472,8 +533,8 @@ export default {
                     'anthropic-version': '2023-06-01',
                 },
                 body: JSON.stringify({
-                    model: 'claude-haiku-4-5-20251001',
-                    max_tokens: 1800,
+                    model: 'claude-haiku-5-5',
+                    max_tokens: 3000, // Haiku 5.5 conta circa il 30% di token in più a parità di testo
                     system: [
                         {
                             type: 'text',

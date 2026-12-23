@@ -35,7 +35,13 @@
         if (btn) { btn.disabled = true; btn.textContent = 'Invio in corso…'; }
         if (msg) msg.textContent = '';
 
-        fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json' } })
+        // Il campo nascosto _gotcha a volte lo compila il riempimento automatico del browser:
+        // Formspree metterebbe nello spam un cliente vero. Lo togliamo dall'invio e lo segnaliamo soltanto.
+        var dati = new FormData(form);
+        if (dati.get('_gotcha')) dati.set('nota', 'Campo nascosto compilato: di solito e\' il riempimento automatico, a volte un robot');
+        dati.delete('_gotcha');
+
+        fetch(form.action, { method: 'POST', body: dati, headers: { 'Accept': 'application/json' } })
             .then(function (r) {
                 if (!r.ok) throw new Error('invio non riuscito');
                 var fatto = false;

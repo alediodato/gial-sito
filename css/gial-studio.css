@@ -1028,3 +1028,17 @@ span[id][aria-hidden] { display: block; height: 0; }
 select.g-field option { color: #173D6C; background: #fff; }
 .g-nav-num { display: none; }
 @media (min-width: 768px) { .g-nav-num { display: inline; } .g-nav-txt { display: none; } }
+
+/* Richiamo rapido: fascia con modulo breve subito sotto l'apertura */
+.g-quick { padding: 2rem 0; }
+.g-quick-grid { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 2.5rem; align-items: center; }
+.g-quick .g-lead-sub { margin: 0; }
+.g-quick-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: .75rem; }
+@media (max-width: 900px) { .g-quick-grid { grid-template-columns: 1fr; gap: 1.1rem; } }
+@media (max-width: 639px) { .g-quick { padding: 1.75rem 0; } .g-quick-row { grid-template-columns: 1fr; } }
+
+/* Terzo link dell'hero, meno in vista dei due pulsanti */
+.g-hero-more { align-self: center; padding: .4rem 0; font-weight: 600; color: var(--g-navy); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Home da telefono: chi tocca "Richiedi un preventivo" trova prima il modulo, poi sede e mappa */
+@media (max-width: 900px) { #contact-form { order: -1; } }

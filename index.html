@@ -582,8 +582,9 @@
                 <h1 id="valore-garanzia" class="g-h1">Idraulico a Prato:<br><em>impianti fatti per durare</em>.</h1>
                 <p class="g-lead">Caldaie, climatizzazione, bagni, infissi e ristrutturazioni chiavi in mano. Un solo referente dal sopralluogo alla dichiarazione di conformit&agrave;.</p>
                 <div class="g-hero-actions">
-                    <a href="#contatti" class="g-btn g-btn-primary">Richiedi un preventivo</a>
-                    <a href="#servizi" class="g-btn g-btn-outline">Guarda i servizi</a>
+                    <a href="tel:+393279371705" onclick="if(window.gtag){ gtag('event','click_call',{'posizione':'hero_home'}); }" class="g-btn g-btn-primary">📞 Chiama ora: 327 937 1705</a>
+                    <a href="#contatti" class="g-btn g-btn-outline">Richiedi un preventivo</a>
+                    <a href="#servizi" class="g-hero-more">Guarda i servizi</a>
                 </div>
                 <div class="g-stats">
                     <div class="g-stat"><b>2018</b><span>nasce GIAL SRL</span></div>
@@ -1377,8 +1378,8 @@
                         <label for="richiamami" class="text-sm" style="color:#C9D4E4">Preferisco essere <strong style="color:#fff">richiamato</strong> anzich&eacute; ricevere una email</label>
                     </div>
 
-                    <label for="messaggio" class="sr-only">Messaggio</label>
-                    <textarea id="messaggio" name="messaggio" placeholder="Raccontateci il lavoro: cosa, dove, in che tempi." required class="g-field"></textarea>
+                    <label for="messaggio" class="sr-only">Messaggio (facoltativo)</label>
+                    <textarea id="messaggio" name="messaggio" placeholder="Due righe sul lavoro, se volete: cosa, dove, in che tempi." class="g-field"></textarea>
 
                     <div class="flex items-start gap-2 text-left">
                         <input id="privacy-consent" type="checkbox" name="privacy_consent" value="accettato" required class="mt-1 shrink-0">
@@ -1736,6 +1737,7 @@
                         '<button type="submit" id="email-copia-btn" ' +
                             'class="bg-blue-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition whitespace-nowrap">Invia copia</button>' +
                     '</form>' +
+                    '<p id="email-copia-ko" role="alert" class="hidden text-xs mt-3 font-semibold" style="color:#B42318">Invio non riuscito. Riprova, oppure chiamaci al <a href="tel:+393279371705" class="underline">327 937 1705</a>.</p>' +
                     '<p id="email-copia-ok" class="hidden text-xs text-green-600 mt-3 font-semibold flex items-center gap-1">' +
                         '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>' +
                         'Richiesta ricevuta! Ti invieremo il riepilogo entro poche ore.' +
@@ -1847,6 +1849,13 @@
             var tel = document.getElementById('tel-copia');
             var btn = document.getElementById('email-copia-btn');
             var ok = document.getElementById('email-copia-ok');
+            var ko = document.getElementById('email-copia-ko');
+            // Se l'invio fallisce il cliente deve saperlo, altrimenti la richiesta si perde
+            function nonInviato() {
+                btn.disabled = false; btn.textContent = 'Riprova';
+                if (ko) ko.classList.remove('hidden');
+                traccia('form_errore', { posizione: 'preventivo_ai' });
+            }
             var email = (input.value || '').trim();
             var telefono = tel ? (tel.value || '').trim() : '';
             if (!email) return false;
@@ -1855,7 +1864,6 @@
             var dettaglio = u.voci.map(function(v) {
                 return '• ' + (v.titolo || titoloTipo(v.tipo)) + (v.nota ? ' (' + v.nota + ')' : '') + ': ' + fmt(v.min) + ' – ' + fmt(v.max);
             }).join('\n');
-            traccia('preventivo_contatto', { con_telefono: telefono ? 'si' : 'no' });
             try {
                 fetch('https://formspree.io/f/mvzgnwnp', {
                     method: 'POST',
@@ -1871,14 +1879,17 @@
                         richiesta: 'Inviare copia riepilogo al cliente',
                         _replyto: email
                     })
-                }).finally(function() {
+                }).then(function(r) {
+                    if (!r.ok) throw new Error('invio non riuscito');
+                    traccia('preventivo_contatto', { con_telefono: telefono ? 'si' : 'no' });
                     input.disabled = true;
                     if (tel) tel.disabled = true;
                     btn.classList.add('hidden');
+                    if (ko) ko.classList.add('hidden');
                     ok.classList.remove('hidden');
-                });
+                }).catch(nonInviato);
             } catch(e) {
-                btn.disabled = false; btn.textContent = 'Invia copia';
+                nonInviato();
             }
             return false;
         };
@@ -2007,6 +2018,7 @@
                     mostraRisultatoAI(stima);
                     return;
                 }
+                if (soloFuoriListino(stima)) { mostraNonCapito(stima.fuori_listino); return; }
                 // Fallback se l'AI non risponde più
                 traccia('preventivo_errore', { fase: 'ricalcolo' });
                 if (btn) { btn.disabled = false; btn.textContent = 'Calcola Stima →'; }
@@ -2156,6 +2168,13 @@
                         return;
                     }
 
+                    // Caso 1-bis — lavoro capito ma non a listino: nessuna cifra, proponiamo il sopralluogo
+                    if (soloFuoriListino(stima)) {
+                        fineCaricamento();
+                        mostraNonCapito(stima.fuori_listino);
+                        return;
+                    }
+
                     // Caso 2 — fallback locale (Worker giù, AI ha fallito, o nessuna voce stimabile)
                     traccia('preventivo_errore', { fase: stima ? 'nessuna_voce' : 'ai_non_disponibile' });
                     _stato.tipi = rilevaTipi(desc);
@@ -2171,8 +2190,13 @@
         };
 
         // Nessuna stima possibile: invito a contattarci, con la descrizione già nel messaggio WhatsApp
-        function mostraNonCapito() {
-            traccia('preventivo_non_capito');
+        function soloFuoriListino(stima) {
+            return !!(stima && Array.isArray(stima.fuori_listino) && stima.fuori_listino.length);
+        }
+
+        function mostraNonCapito(lavori) {
+            var fuori = Array.isArray(lavori) && lavori.length;
+            traccia(fuori ? 'preventivo_fuori_listino' : 'preventivo_non_capito');
             _stato.ultimo = null;
             var el   = document.getElementById('preventivo-risultato');
             var form = document.getElementById('preventivo-form');
@@ -2180,9 +2204,12 @@
             el.innerHTML =
                 '<div class="flex items-center gap-2 mb-4">' +
                     '<svg class="w-5 h-5 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' +
-                    '<span class="font-bold text-gray-800">Non riesco a stimare questo lavoro in automatico</span>' +
+                    '<span class="font-bold text-gray-800">' + (fuori ? 'Per questo lavoro serve un sopralluogo' : 'Non riesco a stimare questo lavoro in automatico') + '</span>' +
                 '</div>' +
-                '<p class="text-sm text-gray-600 mb-5">Prova a specificare il tipo di intervento (es: caldaia, finestre, bagno, climatizzatore, pompa di calore, fotovoltaico). Oppure scrivici: la tua descrizione è già nel messaggio WhatsApp.</p>' +
+                (fuori
+                    ? '<ul class="text-sm text-gray-700 font-semibold space-y-1 list-disc pl-5 mb-3">' + lavori.map(function(d){ return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>' +
+                      '<p class="text-sm text-gray-600 mb-5">Non è nel nostro listino automatico, quindi preferiamo non darti una cifra a caso. Chiamaci al <a href="tel:+393279371705" class="text-blue-600 underline font-semibold">327 937 1705</a> oppure scrivici: la tua descrizione è già nel messaggio WhatsApp.</p>'
+                    : '<p class="text-sm text-gray-600 mb-5">Prova a specificare il tipo di intervento (es: caldaia, finestre, bagno, climatizzatore, pompa di calore, fotovoltaico). Oppure scrivici: la tua descrizione è già nel messaggio WhatsApp.</p>') +
                 '<div class="flex flex-col sm:flex-row gap-3">' +
                     '<a href="' + esc(linkWhatsApp()) + '" target="_blank" rel="noopener" onclick="gialTraccia(\'preventivo_whatsapp\')" class="flex-1 bg-green-500 text-white py-3 px-4 rounded-xl font-bold text-center hover:bg-green-600 transition text-sm flex items-center justify-center gap-2">' +
                         WA_ICON + 'Contattaci su WhatsApp</a>' +
